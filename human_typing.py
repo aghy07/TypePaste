@@ -128,14 +128,15 @@ def generate_typing_events(text, config, rng=None):
 
     normalized = normalize_text(text)
     if not normalized:
-        return []
+        return
 
     if config.mode == NORMAL_MODE:
         delay = max(0.005, config.speed_ms / 1000.0)
-        return [("write", ch, delay) for ch in normalized]
+        for ch in normalized:
+            yield ("write", ch, delay)
+        return
 
     typo_prob = max(0.0, min(0.25, config.typo_rate_pct / 100.0))
-    events = []
     i = 0
     cooldown = 0
     n = len(normalized)
@@ -158,51 +159,49 @@ def generate_typing_events(text, config, rng=None):
 
             if typo_kind == "swap":
                 nxt = normalized[i + 1]
-                events.append(("write", nxt, _char_delay_seconds(nxt, config, rng)))
-                events.append(("write", ch, _char_delay_seconds(ch, config, rng)))
-                events.append(("wait", None, _reaction_delay_seconds(config, rng)))
-                events.append(("backspace", 1, _backspace_delay_seconds(config, rng)))
-                events.append(("backspace", 1, _backspace_delay_seconds(config, rng)))
-                events.append(("write", ch, _char_delay_seconds(ch, config, rng)))
-                events.append(("write", nxt, _char_delay_seconds(nxt, config, rng)))
+                yield ("write", nxt, _char_delay_seconds(nxt, config, rng))
+                yield ("write", ch, _char_delay_seconds(ch, config, rng))
+                yield ("wait", None, _reaction_delay_seconds(config, rng))
+                yield ("backspace", 1, _backspace_delay_seconds(config, rng))
+                yield ("backspace", 1, _backspace_delay_seconds(config, rng))
+                yield ("write", ch, _char_delay_seconds(ch, config, rng))
+                yield ("write", nxt, _char_delay_seconds(nxt, config, rng))
                 i += 2
                 cooldown = rng.randint(3, 7)
                 continue
 
             if typo_kind == "omit":
                 nxt = normalized[i + 1]
-                events.append(("write", nxt, _char_delay_seconds(nxt, config, rng)))
-                events.append(("wait", None, _reaction_delay_seconds(config, rng)))
-                events.append(("backspace", 1, _backspace_delay_seconds(config, rng)))
-                events.append(("write", ch, _char_delay_seconds(ch, config, rng)))
-                events.append(("write", nxt, _char_delay_seconds(nxt, config, rng)))
+                yield ("write", nxt, _char_delay_seconds(nxt, config, rng))
+                yield ("wait", None, _reaction_delay_seconds(config, rng))
+                yield ("backspace", 1, _backspace_delay_seconds(config, rng))
+                yield ("write", ch, _char_delay_seconds(ch, config, rng))
+                yield ("write", nxt, _char_delay_seconds(nxt, config, rng))
                 i += 2
                 cooldown = rng.randint(3, 7)
                 continue
 
             if typo_kind == "extra":
                 extra = ch if rng.random() < 0.5 else _pick_wrong_char(ch, rng)
-                events.append(("write", ch, _char_delay_seconds(ch, config, rng)))
-                events.append(("write", extra, _char_delay_seconds(extra, config, rng) * 0.75))
-                events.append(("wait", None, _reaction_delay_seconds(config, rng)))
-                events.append(("backspace", 1, _backspace_delay_seconds(config, rng)))
+                yield ("write", ch, _char_delay_seconds(ch, config, rng))
+                yield ("write", extra, _char_delay_seconds(extra, config, rng) * 0.75)
+                yield ("wait", None, _reaction_delay_seconds(config, rng))
+                yield ("backspace", 1, _backspace_delay_seconds(config, rng))
                 i += 1
                 cooldown = rng.randint(3, 7)
                 continue
 
             # typo_kind == "wrong"
             wrong = _pick_wrong_char(ch, rng)
-            events.append(("write", wrong, _char_delay_seconds(wrong, config, rng)))
-            events.append(("wait", None, _reaction_delay_seconds(config, rng)))
-            events.append(("backspace", 1, _backspace_delay_seconds(config, rng)))
-            events.append(("write", ch, _char_delay_seconds(ch, config, rng)))
+            yield ("write", wrong, _char_delay_seconds(wrong, config, rng))
+            yield ("wait", None, _reaction_delay_seconds(config, rng))
+            yield ("backspace", 1, _backspace_delay_seconds(config, rng))
+            yield ("write", ch, _char_delay_seconds(ch, config, rng))
             i += 1
             cooldown = rng.randint(3, 7)
             continue
 
-        events.append(("write", ch, _char_delay_seconds(ch, config, rng)))
+        yield ("write", ch, _char_delay_seconds(ch, config, rng))
         i += 1
         if cooldown > 0:
             cooldown -= 1
-
-    return events
