@@ -14,7 +14,7 @@ SOUND_FILES = {
 class KeyboardSoundPlayer:
     def __init__(self, sound_directory, volume=0.25, channel_limit=8):
         self._sound_directory = Path(sound_directory)
-        self._volume = volume
+        self._volume = max(0.0, min(1.0, float(volume)))
         self._channel_limit = channel_limit
         self._lock = Lock()
         self._pygame = None
@@ -55,6 +55,13 @@ class KeyboardSoundPlayer:
             self._pygame = pygame
             self._sounds = sounds
             return None
+
+    def set_volume(self, volume):
+        normalized_volume = max(0.0, min(1.0, float(volume)))
+        with self._lock:
+            self._volume = normalized_volume
+            for sound in self._sounds.values():
+                sound.set_volume(normalized_volume)
 
     def play_character(self, character):
         if character == "\n":

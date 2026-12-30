@@ -69,6 +69,32 @@ class KeyboardSoundPlayerTests(unittest.TestCase):
         self.assertTrue(mixer.stopped)
         self.assertTrue(mixer.closed)
 
+    def test_volume_is_applied_before_and_after_loading_samples(self):
+        mixer = FakeMixer()
+        fake_pygame = SimpleNamespace(mixer=mixer, error=FakePygameError)
+        player = KeyboardSoundPlayer(Path(tempfile.gettempdir()))
+
+        player.set_volume(0.4)
+        with patch.dict("sys.modules", {"pygame": fake_pygame}):
+            self.assertIsNone(player.start())
+            self.assertTrue(
+                all(sound.volume == 0.4 for sound in player._sounds.values())
+            )
+
+            player.set_volume(0.72)
+
+        self.assertTrue(
+            all(sound.volume == 0.72 for sound in player._sounds.values())
+        )
+
+    def test_volume_is_clamped_to_supported_range(self):
+        player = KeyboardSoundPlayer(Path(tempfile.gettempdir()))
+
+        player.set_volume(1.5)
+        self.assertEqual(player._volume, 1.0)
+        player.set_volume(-0.2)
+        self.assertEqual(player._volume, 0.0)
+
     def test_missing_pygame_returns_install_instructions(self):
         player = KeyboardSoundPlayer(Path(tempfile.gettempdir()))
 

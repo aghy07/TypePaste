@@ -57,6 +57,7 @@ speed_ms = DEFAULT_NORMAL_SPEED_MS
 typo_rate_pct = DEFAULT_HUMAN_TYPO_RATE
 pause_ms = DEFAULT_HUMAN_PAUSE_MS
 typing_mode = NORMAL_MODE
+sound_volume_pct = 25
 stop_typing = threading.Event()
 quit_app = threading.Event()
 paste_hotkey_handle = None
@@ -78,6 +79,8 @@ main_canvas = None
 main_canvas_window = None
 footer_label = None
 sound_button = None
+sound_volume_label = None
+sound_volume_slider = None
 sound_enabled = False
 sound_player = KeyboardSoundPlayer(
     Path(__file__).resolve().parent / "sounds"
@@ -91,7 +94,8 @@ def _bounded_setting(value, default, minimum, maximum):
 
 
 def load_settings():
-    global typing_mode, speed_ms, typo_rate_pct, pause_ms, sound_enabled
+    global typing_mode, speed_ms, typo_rate_pct, pause_ms
+    global sound_enabled, sound_volume_pct
 
     try:
         with SETTINGS_PATH.open("r", encoding="utf-8") as settings_file:
@@ -131,6 +135,10 @@ def load_settings():
     saved_sound_enabled = settings.get("sound_enabled")
     if isinstance(saved_sound_enabled, bool):
         sound_enabled = saved_sound_enabled
+    saved_volume = settings.get("sound_volume_pct")
+    if isinstance(saved_volume, (int, float)) and not isinstance(saved_volume, bool):
+        sound_volume_pct = max(0, min(100, round(saved_volume)))
+    sound_player.set_volume(sound_volume_pct / 100)
 
 
 def save_settings():
@@ -149,6 +157,7 @@ def save_settings():
         "typo_rate_pct": typo_rate_pct,
         "pause_ms": pause_ms,
         "sound_enabled": sound_enabled,
+        "sound_volume_pct": sound_volume_pct,
     }
     temporary_path = SETTINGS_PATH.with_suffix(".tmp")
 
@@ -292,6 +301,16 @@ def update_sound_button():
             activebackground=COLORS["accent_surface"],
             activeforeground=COLORS["text"],
         )
+
+
+def update_sound_volume(value):
+    global sound_volume_pct
+
+    sound_volume_pct = max(0, min(100, round(float(value))))
+    sound_player.set_volume(sound_volume_pct / 100)
+    if sound_volume_label is not None:
+        sound_volume_label.configure(text=f"{sound_volume_pct}%")
+    schedule_save_settings()
 
 
 def toggle_typing_sound():
@@ -862,7 +881,12 @@ def resize_ui(event):
     main_canvas.itemconfigure(main_canvas_window, width=content_width)
 
     slider_width = max(180, event.width - 96)
-    for slider in (speed_slider, typo_slider, pause_slider):
+    for slider in (
+        speed_slider,
+        typo_slider,
+        pause_slider,
+        sound_volume_slider,
+    ):
         if slider is not None:
             slider.configure(length=slider_width)
 
@@ -878,6 +902,7 @@ def build_ui():
     global root, status_badge, toggle_button, speed_value_label, speed_slider
     global typo_value_label, typo_slider, pause_value_label, pause_slider, mode_var
     global main_canvas, main_canvas_window, footer_label, sound_button
+    global sound_volume_label, sound_volume_slider
 
     root = tk.Tk()
     root.title("TypePaste byAGHY")
@@ -1188,6 +1213,42 @@ def build_ui():
     )
     sound_button.pack(side="right")
     update_sound_button()
+    volume_heading = tk.Frame(card, bg=COLORS["card"])
+    volume_heading.pack(fill="x", pady=(8, 0))
+    tk.Label(
+        volume_heading,
+        text="Sound volume",
+        bg=COLORS["card"],
+        fg=COLORS["muted"],
+        font=("Segoe UI", 10),
+    ).pack(side="left")
+    sound_volume_label = tk.Label(
+        volume_heading,
+        text=f"{sound_volume_pct}%",
+        bg=COLORS["card"],
+        fg=COLORS["accent"],
+        font=("Segoe UI", 10, "bold"),
+    )
+    sound_volume_label.pack(side="right")
+    sound_volume_slider = tk.Scale(
+        card,
+        from_=0,
+        to=100,
+        resolution=1,
+        orient="horizontal",
+        showvalue=False,
+        command=update_sound_volume,
+        bg=COLORS["card"],
+        fg=COLORS["text"],
+        troughcolor=COLORS["surface"],
+        activebackground=COLORS["accent"],
+        highlightthickness=0,
+        highlightbackground=COLORS["card"],
+        bd=0,
+        length=320,
+    )
+    sound_volume_slider.set(sound_volume_pct)
+    sound_volume_slider.pack(fill="x", pady=(0, 4))
     footer_label = tk.Label(
         card,
         text=(
